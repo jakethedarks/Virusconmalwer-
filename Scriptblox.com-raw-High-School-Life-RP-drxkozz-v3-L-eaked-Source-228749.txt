@@ -27,7 +27,7 @@ local lp       = Players.LocalPlayer
 -- ════════════════════════════════════════════════════════════
 local ALLOWED_USERS = {
     ["crayz608"] = true,
-    ["6fatalxxx"] = true,
+    ["cyburgultraJake19cat"] = true,
 }
 
 if not lp then return end
