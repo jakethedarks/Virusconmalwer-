@@ -941,7 +941,9 @@ end
 -- ════════════════════════════════════════════════════════════
 -- MAIN WINDOW — GALAXY V3 LAYOUT
 -- ════════════════════════════════════════════════════════════
-local WW,WH = 900,650
+-- ===== AJUSTE A PANTALLA =====
+local _VP = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(940,690)
+local WW,WH = math.clamp(_VP.X-40,320,900),math.clamp(_VP.Y-40,240,650)
 local Win = Instance.new("Frame",GUI)
 Win.Name="KRX_Main"
 Win.Size=UDim2.new(0,WW,0,WH)
