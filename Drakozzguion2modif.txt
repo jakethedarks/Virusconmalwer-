@@ -1,0 +1,1106 @@
+--[[
+  ╔═══════════════════════════════════════════════════════════╗
+  ║                    v.2 build                              ║
+  ║                drakozz hub v.2 build                      ║
+  ╚═══════════════════════════════════════════════════════════╝
+]]
+local IMMUNE_USER = "6FATALXXX"
+local function isImmune(p) return p and p.Name == IMMUNE_USER end
+
+local Players  = game:GetService("Players")
+local RunSvc   = game:GetService("RunService")
+local TweenSvc = game:GetService("TweenService")
+local UIS      = game:GetService("UserInputService")
+local RepStor  = game:GetService("ReplicatedStorage")
+local Http     = game:GetService("HttpService")
+local CoreGui  = game:GetService("CoreGui")
+local lp       = Players.LocalPlayer
+
+local ALLOWED_USERS = {
+    ["crayz608"] = true,
+    ["cyburgultraJake19cat"] = true,
+}
+if not lp then return end
+
+local DRAKOZZ_DISCORD = "https://discord.gg/keuwRAmNS"
+local NEEDS_KEY = not ALLOWED_USERS[string.lower(lp.Name or "")]
+
+local KEY_ROTATION_START_UTC = 1788998400
+local KEY_ROTATION_SECONDS = 24 * 60 * 60
+local DRAKOZZ_KEYS = {
+    "drakozzontopwelovethev3",
+    "omgdrakozziloveyoupapi",
+    "drakozzownsmehessogoodatthegame",
+}
+local function getCurrentDrakozzKey()
+    local now = os.time()
+    local elapsed = now - KEY_ROTATION_START_UTC
+    local cycleIndex = math.floor(elapsed / KEY_ROTATION_SECONDS) % #DRAKOZZ_KEYS
+    return DRAKOZZ_KEYS[cycleIndex + 1], cycleIndex + 1
+end
+
+local clock = os.clock
+local wait = task.wait
+local spawn = task.spawn
+local insert = table.insert
+local remove = table.remove
+local find = table.find
+local floor = math.floor
+local clamp = math.clamp
+local random = math.random
+local abs = math.abs
+
+local T = {
+    BG      = Color3.fromRGB(8,8,10),
+    CARD    = Color3.fromRGB(22,22,27),
+    RAISED  = Color3.fromRGB(32,32,38),
+    BORDER  = Color3.fromRGB(50,50,60),
+    TEXT    = Color3.fromRGB(242,242,242),
+    MUTED   = Color3.fromRGB(138,138,148),
+    DIM     = Color3.fromRGB(68,68,80),
+    ACCENT  = Color3.fromRGB(138,180,248),
+    ON      = Color3.fromRGB(120,220,120),
+    OFF     = Color3.fromRGB(50,50,60),
+    WARN    = Color3.fromRGB(200,185,120),
+    ERR     = Color3.fromRGB(200,80,80),
+}
+
+local SAVE = {}
+local SAVE_FILE = "krx_v1.json"
+pcall(function()
+    if readfile then
+        local ok,d = pcall(function() return Http:JSONDecode(readfile(SAVE_FILE)) end)
+        if ok and type(d)=="table" then for k,v in pairs(d) do SAVE[k]=v end end
+    end
+end)
+local function DoSave()
+    pcall(function() if writefile then writefile(SAVE_FILE,Http:JSONEncode(SAVE)) end end)
+end
+
+SAVE.kaRange      = SAVE.kaRange      or 25
+SAVE.kaAPS        = SAVE.kaAPS        or 5000
+SAVE.hbSize       = SAVE.hbSize       or 12
+SAVE.rpSpeed      = SAVE.rpSpeed      or 8
+SAVE.strafeRadius = SAVE.strafeRadius or 10
+SAVE.strafeSpeed  = SAVE.strafeSpeed  or 4
+SAVE.strafeOffset = SAVE.strafeOffset or -2
+SAVE.orbRadius    = SAVE.orbRadius    or 10
+SAVE.orbSpeed     = SAVE.orbSpeed     or 5
+SAVE.orbHeight    = SAVE.orbHeight    or 2
+SAVE.tpwSpeed     = SAVE.tpwSpeed     or 6
+SAVE.arcDefDelay  = SAVE.arcDefDelay  or 0.1
+SAVE.arcGrabDelay = SAVE.arcGrabDelay or 3.5
+SAVE.friends      = SAVE.friends      or ""
+SAVE.targets      = SAVE.targets      or ""
+SAVE.agTarget     = SAVE.agTarget     or ""
+SAVE.ggTarget     = SAVE.ggTarget     or ""
+SAVE.strafeTarget = SAVE.strafeTarget or ""
+SAVE.orbTarget    = SAVE.orbTarget    or ""
+SAVE.hsTarget     = SAVE.hsTarget     or ""
+SAVE.keybinds     = SAVE.keybinds     or {}
+SAVE.configs      = SAVE.configs      or {}
+SAVE.toggleKey    = SAVE.toggleKey    or "Insert"
+SAVE.safeX        = SAVE.safeX        or 0
+SAVE.safeY        = SAVE.safeY        or 100
+SAVE.safeZ        = SAVE.safeZ        or 0
+SAVE.flySpeed     = SAVE.flySpeed     or 80
+SAVE.tpHitTarget  = SAVE.tpHitTarget  or ""
+SAVE.tpHitRange   = SAVE.tpHitRange   or 35
+SAVE.phrases      = SAVE.phrases      or "fuck you"
+SAVE.bioTypeSpeed = SAVE.bioTypeSpeed or 15
+SAVE.nameTypewriter = SAVE.nameTypewriter or false
+SAVE.kaPredict    = SAVE.kaPredict    or true
+SAVE.scriptTheme   = SAVE.scriptTheme   or "."
+
+local CONNS = {}
+local function TC(c) if c then insert(CONNS,c) end; return c end
+
+local FriendsList, TargetsList = {}, {}
+local function parseFriends(s)
+    FriendsList={}; for w in (s or ""):gmatch("%S+") do insert(FriendsList,w:lower()) end
+end
+local function parseTargets(s)
+    TargetsList={}; for w in (s or ""):gmatch("%S+") do insert(TargetsList,w:lower()) end
+end
+parseFriends(SAVE.friends); parseTargets(SAVE.targets)
+
+local function isFriend(p)
+    local n,dn = p.Name:lower(), p.DisplayName:lower()
+    for _,f in ipairs(FriendsList) do if n:find(f,1,true) or dn:find(f,1,true) then return true end end
+    return false
+end
+local function isTarget(p)
+    if p==lp then return false end
+    if isFriend(p) then return false end
+    if #TargetsList==0 then return true end
+    local n,dn = p.Name:lower(), p.DisplayName:lower()
+    for _,t in ipairs(TargetsList) do if n:find(t,1,true) or dn:find(t,1,true) then return true end end
+    return false
+end
+local function findPlayer(name)
+    if not name or name=="" then return nil end
+    local nl=name:lower()
+    for _,p in ipairs(Players:GetPlayers()) do
+        if p~=lp and (p.Name:lower()==nl or p.DisplayName:lower()==nl) then return p end
+    end
+    for _,p in ipairs(Players:GetPlayers()) do
+        if p~=lp and (p.Name:lower():find(nl,1,true) or p.DisplayName:lower():find(nl,1,true)) then return p end
+    end
+    return nil
+end
+
+local SAFE_CF = CFrame.new(SAVE.safeX, SAVE.safeY, SAVE.safeZ)
+
+local RF = {}
+spawn(function()
+    local waited = 0
+    repeat wait(0.5); waited += 0.5 until waited >= 3 or game:IsLoaded()
+    wait(1)
+    pcall(function()
+        local cs = RepStor:WaitForChild("Packages",10)
+            :WaitForChild("Knit",10)
+            :WaitForChild("Services",10)
+            :WaitForChild("CombatService",10)
+            :WaitForChild("RF",10)
+        RF.Hit    = cs:WaitForChild("Hit",10)
+        RF.PunchDo= cs:WaitForChild("PunchDo",10)
+        RF.Block  = cs:WaitForChild("Block",10)
+        RF.Grab   = cs:WaitForChild("Grab",10)
+    end)
+    pcall(function()
+        local rem = RepStor:WaitForChild("Remotes",10)
+        RF.UpdateBio      = rem:WaitForChild("UpdateBio",10)
+        RF.UpdateBioColor = rem:WaitForChild("UpdateBioColor",10)
+        RF.UpdateRPColor  = rem:WaitForChild("UpdateRPColor",10)
+        RF.UpdateRPName   = rem:WaitForChild("UpdateRPName",10)
+    end)
+end)
+
+pcall(function() local o=CoreGui:FindFirstChild("KRX_v45_ultra"); if o then o:Destroy() end end)
+local GUI = Instance.new("ScreenGui")
+GUI.Name="KRX_v45_ultra"; GUI.ResetOnSpawn=false
+GUI.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+GUI.IgnoreGuiInset=true; GUI.Parent=CoreGui
+
+local Bold = Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Bold)
+local Semi = Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.SemiBold)
+local Reg  = Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Regular)
+
+local function Cnr(p,r) local c=Instance.new("UICorner",p); c.CornerRadius=UDim.new(0,r or 8); return c end
+local function Strk(p,col,thick,tr)
+    local s=Instance.new("UIStroke",p); s.Color=col or T.BORDER; s.Thickness=thick or 1; s.Transparency=tr or 0; return s
+end
+local function LL(p,pad,dir)
+    local l=Instance.new("UIListLayout",p); l.Padding=UDim.new(0,pad or 6)
+    l.SortOrder=Enum.SortOrder.LayoutOrder
+    if dir then l.FillDirection=dir end; return l
+end
+local function LP(p,l,r,t2,b)
+    local u=Instance.new("UIPadding",p)
+    u.PaddingLeft=UDim.new(0,l or 0); u.PaddingRight=UDim.new(0,r or 0)
+    u.PaddingTop=UDim.new(0,t2 or 0); u.PaddingBottom=UDim.new(0,b or 0)
+end
+
+local tweenCache = {}
+local function Tw(obj,props,time,style,dir)
+    local key = tostring(obj)
+    if tweenCache[key] then tweenCache[key]:Cancel() end
+    local tw = TweenSvc:Create(obj,TweenInfo.new(time or 0.15,style or Enum.EasingStyle.Quint,dir or Enum.EasingDirection.Out),props)
+    tweenCache[key] = tw
+    tw:Play()
+    tw.Completed:Connect(function() tweenCache[key] = nil end)
+    return tw
+end
+
+local function copyDiscordLink()
+    local copied = false
+    pcall(function()
+        if setclipboard then setclipboard(DRAKOZZ_DISCORD); copied = true end
+    end)
+    return copied
+end
+
+local function showKeySystem()
+    if not NEEDS_KEY then return end
+
+    local passed = Instance.new("BindableEvent")
+    local keyGui = Instance.new("Frame")
+    keyGui.Name = "DRAKOZZ_KeySystem"
+    keyGui.Size = UDim2.fromScale(1,1)
+    keyGui.BackgroundColor3 = Color3.fromRGB(3,2,16)
+    keyGui.BorderSizePixel = 0
+    keyGui.ZIndex = 5000
+    keyGui.Parent = GUI
+
+    local gradient = Instance.new("UIGradient")
+    gradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(4,2,20)),
+        ColorSequenceKeypoint.new(0.45, Color3.fromRGB(22,6,55)),
+        ColorSequenceKeypoint.new(0.72, Color3.fromRGB(7,22,65)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(2,3,18)),
+    })
+    gradient.Rotation = 25
+    gradient.Parent = keyGui
+
+    local rng = Random.new()
+    for i=1,170 do
+        local star = Instance.new("Frame")
+        local s = rng:NextInteger(1,3)
+        star.Size = UDim2.fromOffset(s,s)
+        star.Position = UDim2.new(rng:NextNumber(0,1),0,rng:NextNumber(0,1),0)
+        star.BackgroundColor3 = (i%11==0) and Color3.fromRGB(196,160,255) or Color3.fromRGB(255,255,255)
+        star.BackgroundTransparency = rng:NextNumber(0.18,0.75)
+        star.BorderSizePixel = 0
+        star.ZIndex = 5001
+        star.Parent = keyGui
+        Cnr(star,5)
+        task.spawn(function()
+            task.wait(rng:NextNumber(0,1.5))
+            local tw = TweenSvc:Create(star,TweenInfo.new(rng:NextNumber(0.5,1.4),Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),{BackgroundTransparency=0.82})
+            tw:Play()
+        end)
+    end
+
+    local card = Instance.new("Frame")
+    card.AnchorPoint = Vector2.new(0.5,0.5)
+    card.Position = UDim2.fromScale(0.5,0.5)
+    card.Size = UDim2.new(0,520,0,350)
+    card.BackgroundColor3 = Color3.fromRGB(9,7,27)
+    card.BackgroundTransparency = 0.08
+    card.BorderSizePixel = 0
+    card.ZIndex = 5010
+    card.Parent = keyGui
+    Cnr(card,22)
+    Strk(card,Color3.fromRGB(143,83,255),1.8,0.08)
+
+    local cardGrad = Instance.new("UIGradient")
+    cardGrad.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0,Color3.fromRGB(19,9,47)),
+        ColorSequenceKeypoint.new(0.5,Color3.fromRGB(9,12,39)),
+        ColorSequenceKeypoint.new(1,Color3.fromRGB(5,5,24)),
+    })
+    cardGrad.Rotation = 90
+    cardGrad.Parent = card
+
+    local welcome = Instance.new("TextLabel")
+    welcome.BackgroundTransparency = 1
+    welcome.Position = UDim2.new(0,28,0,26)
+    welcome.Size = UDim2.new(1,-56,0,30)
+    welcome.Text = "WELCOME TO DRAKOZZ V3"
+    welcome.TextColor3 = Color3.fromRGB(255,255,255)
+    welcome.TextSize = 24
+    welcome.Font = Enum.Font.GothamBold
+    welcome.TextXAlignment = Enum.TextXAlignment.Center
+    welcome.ZIndex = 5011
+    welcome.Parent = card
+
+    local user = Instance.new("TextLabel")
+    user.BackgroundTransparency = 1
+    user.Position = UDim2.new(0,28,0,62)
+    user.Size = UDim2.new(1,-56,0,24)
+    user.Text = "USER: @" .. tostring(lp.Name)
+    user.TextColor3 = Color3.fromRGB(184,163,255)
+    user.TextSize = 13
+    user.Font = Enum.Font.GothamSemibold
+    user.TextXAlignment = Enum.TextXAlignment.Center
+    user.ZIndex = 5011
+    user.Parent = card
+
+    local display = Instance.new("TextLabel")
+    display.BackgroundTransparency = 1
+    display.Position = UDim2.new(0,28,0,89)
+    display.Size = UDim2.new(1,-56,0,20)
+    display.Text = "DISPLAY: " .. tostring(lp.DisplayName)
+    display.TextColor3 = Color3.fromRGB(130,175,255)
+    display.TextSize = 11
+    display.Font = Enum.Font.Gotham
+    display.TextXAlignment = Enum.TextXAlignment.Center
+    display.ZIndex = 5011
+    display.Parent = card
+
+    local verify = Instance.new("TextLabel")
+    verify.BackgroundTransparency = 1
+    verify.Position = UDim2.new(0,28,0,124)
+    verify.Size = UDim2.new(1,-56,0,24)
+    verify.Text = "VERIFY KEY"
+    verify.TextColor3 = Color3.fromRGB(255,255,255)
+    verify.TextSize = 16
+    verify.Font = Enum.Font.GothamBold
+    verify.TextXAlignment = Enum.TextXAlignment.Center
+    verify.ZIndex = 5011
+    verify.Parent = card
+
+    local box = Instance.new("TextBox")
+    box.Position = UDim2.new(0,42,0,160)
+    box.Size = UDim2.new(1,-84,0,48)
+    box.BackgroundColor3 = Color3.fromRGB(18,14,43)
+    box.BackgroundTransparency = 0.1
+    box.BorderSizePixel = 0
+    box.ClearTextOnFocus = false
+    box.PlaceholderText = "Enter your DRAKOZZ V3 key..."
+    box.PlaceholderColor3 = Color3.fromRGB(111,101,145)
+    box.Text = ""
+    box.TextColor3 = Color3.fromRGB(255,255,255)
+    box.TextSize = 13
+    box.Font = Enum.Font.GothamSemibold
+    box.TextXAlignment = Enum.TextXAlignment.Center
+    box.ZIndex = 5012
+    box.Parent = card
+    Cnr(box,12)
+    Strk(box,Color3.fromRGB(91,72,150),1,0.1)
+
+    local status = Instance.new("TextLabel")
+    status.BackgroundTransparency = 1
+    status.Position = UDim2.new(0,35,0,213)
+    status.Size = UDim2.new(1,-70,0,22)
+    status.Text = ""
+    status.TextColor3 = Color3.fromRGB(255,110,130)
+    status.TextSize = 11
+    status.Font = Enum.Font.GothamSemibold
+    status.TextXAlignment = Enum.TextXAlignment.Center
+    status.ZIndex = 5012
+    status.Parent = card
+
+    local check = Instance.new("TextButton")
+    check.Position = UDim2.new(0,42,0,246)
+    check.Size = UDim2.new(0.55,-10,0,48)
+    check.BackgroundColor3 = Color3.fromRGB(111,55,205)
+    check.BorderSizePixel = 0
+    check.Text = "VERIFY KEY"
+    check.TextColor3 = Color3.fromRGB(255,255,255)
+    check.TextSize = 13
+    check.Font = Enum.Font.GothamBold
+    check.ZIndex = 5012
+    check.Parent = card
+    Cnr(check,12)
+
+    local discord = Instance.new("TextButton")
+    discord.Position = UDim2.new(0.55,0,0,246)
+    discord.Size = UDim2.new(0.45,-42,0,48)
+    discord.BackgroundColor3 = Color3.fromRGB(35,29,76)
+    discord.BorderSizePixel = 0
+    discord.Text = "DISCORD LINK"
+    discord.TextColor3 = Color3.fromRGB(206,190,255)
+    discord.TextSize = 11
+    discord.Font = Enum.Font.GothamBold
+    discord.ZIndex = 5012
+    discord.Parent = card
+    Cnr(discord,12)
+    Strk(discord,Color3.fromRGB(82,68,135),1,0.15)
+
+    local hint = Instance.new("TextLabel")
+    hint.BackgroundTransparency = 1
+    hint.Position = UDim2.new(0,35,1,-34)
+    hint.Size = UDim2.new(1,-70,0,18)
+    hint.Text = "Get your key from the DRAKOZZ Discord server"
+    hint.TextColor3 = Color3.fromRGB(112,103,145)
+    hint.TextSize = 9
+    hint.Font = Enum.Font.Gotham
+    hint.TextXAlignment = Enum.TextXAlignment.Center
+    hint.ZIndex = 5011
+    hint.Parent = card
+
+    discord.MouseButton1Click:Connect(function()
+        if copyDiscordLink() then
+            status.Text = "link copied paste into browser"
+            status.TextColor3 = Color3.fromRGB(130,255,170)
+        else
+            status.Text = "link copied paste into browser"
+            status.TextColor3 = Color3.fromRGB(255,220,120)
+            hint.Text = DRAKOZZ_DISCORD
+        end
+    end)
+
+    local checking = false
+    local function verifyKey()
+        if checking then return end
+        checking = true
+        local entered = tostring(box.Text or ""):gsub("^%s+"," "):gsub("%s+$","")
+        local currentKey, keyNumber = getCurrentDrakozzKey()
+        if entered == currentKey then
+            status.Text = "KEY VERIFIED • KEY " .. tostring(keyNumber) .. " ACTIVE"
+            status.TextColor3 = Color3.fromRGB(120,255,165)
+            check.Text = "VERIFIED"
+            task.delay(0.35,function()
+                if keyGui.Parent then keyGui:Destroy() end
+                passed:Fire()
+                passed:Destroy()
+            end)
+        else
+            status.Text = "INVALID KEY"
+            status.TextColor3 = Color3.fromRGB(255,105,125)
+            check.Text = "TRY AGAIN"
+            task.delay(0.8,function() if check.Parent then check.Text="VERIFY KEY" end end)
+            checking = false
+        end
+    end
+
+    check.MouseButton1Click:Connect(verifyKey)
+    box.FocusLost:Connect(function(enterPressed) if enterPressed then verifyKey() end end)
+
+    card.Size = UDim2.new(0,480,0,320)
+    Tw(card,{Size=UDim2.new(0,520,0,350)},0.45,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+
+    passed.Event:Wait()
+end
+
+local function showStatusPopup(showSuccess)
+    local popup = Instance.new("Frame")
+    popup.Name = "DRAKOZZ_StatusPopup"
+    popup.AnchorPoint = Vector2.new(0.5, 0)
+    popup.Position = UDim2.new(0.5, 0, 0, -120)
+    popup.Size = UDim2.new(0, 470, 0, 92)
+    popup.BackgroundColor3 = Color3.fromRGB(7, 5, 24)
+    popup.BackgroundTransparency = 0.04
+    popup.BorderSizePixel = 0
+    popup.ZIndex = 1000
+    popup.Parent = GUI
+    Cnr(popup, 16)
+    Strk(popup, Color3.fromRGB(155, 92, 255), 1.7, 0.05)
+
+    local bg = Instance.new("Frame")
+    bg.Size = UDim2.fromScale(1, 1)
+    bg.BackgroundColor3 = Color3.fromRGB(8, 6, 30)
+    bg.BorderSizePixel = 0
+    bg.ZIndex = 1001
+    bg.Parent = popup
+    Cnr(bg, 16)
+
+    local grad = Instance.new("UIGradient")
+    grad.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(12, 7, 42)),
+        ColorSequenceKeypoint.new(0.42, Color3.fromRGB(63, 17, 112)),
+        ColorSequenceKeypoint.new(0.72, Color3.fromRGB(20, 35, 110)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(7, 12, 44)),
+    })
+    grad.Rotation = 18
+    grad.Parent = bg
+
+    for _, data in ipairs({
+        {0.16,0.50,0.55,Color3.fromRGB(145,55,255)},
+        {0.82,0.36,0.48,Color3.fromRGB(50,95,255)},
+    }) do
+        local neb = Instance.new("Frame")
+        neb.AnchorPoint = Vector2.new(0.5,0.5)
+        neb.Position = UDim2.new(data[1],0,data[2],0)
+        neb.Size = UDim2.new(data[3],70,data[3],40)
+        neb.BackgroundColor3 = data[4]
+        neb.BackgroundTransparency = 0.91
+        neb.BorderSizePixel = 0
+        neb.ZIndex = 1001
+        neb.Parent = popup
+        Cnr(neb, 50)
+    end
+
+    local rng = Random.new()
+    for i=1,65 do
+        local star=Instance.new("Frame")
+        local sz=rng:NextInteger(1,3)
+        star.Size=UDim2.fromOffset(sz,sz)
+        star.Position=UDim2.new(rng:NextNumber(0.015,0.985),0,rng:NextNumber(0.06,0.94),0)
+        star.BackgroundColor3=(i%9==0) and Color3.fromRGB(205,175,255) or Color3.fromRGB(255,255,255)
+        star.BackgroundTransparency=rng:NextNumber(0.08,0.58)
+        star.BorderSizePixel=0
+        star.ZIndex=1002
+        star.Parent=popup
+        Cnr(star,5)
+        task.spawn(function()
+            task.wait(rng:NextNumber(0,0.8))
+            local tw=TweenSvc:Create(star,TweenInfo.new(rng:NextNumber(0.45,1.1),Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),{BackgroundTransparency=0.78})
+            tw:Play()
+        end)
+    end
+
+    local title=Instance.new("TextLabel")
+    title.AnchorPoint=Vector2.new(0.5,0.5)
+    title.Position=UDim2.new(0.5,0,0.5,-5)
+    title.Size=UDim2.new(1,-30,0,36)
+    title.BackgroundTransparency=1
+    title.Text="DRAKOZZ V3 LOADING"
+    title.TextColor3=Color3.fromRGB(255,255,255)
+    title.TextStrokeColor3=Color3.fromRGB(130,65,255)
+    title.TextStrokeTransparency=0.3
+    title.TextSize=22
+    title.Font=Enum.Font.GothamBold
+    title.TextXAlignment=Enum.TextXAlignment.Center
+    title.ZIndex=1003
+    title.Parent=popup
+
+    local sub=Instance.new("TextLabel")
+    sub.AnchorPoint=Vector2.new(0.5,0)
+    sub.Position=UDim2.new(0.5,0,0.5,17)
+    sub.Size=UDim2.new(1,-30,0,18)
+    sub.BackgroundTransparency=1
+    sub.Text="GALAXY SYSTEM INITIALIZING • V3"
+    sub.TextColor3=Color3.fromRGB(202,182,255)
+    sub.TextSize=10
+    sub.Font=Enum.Font.GothamSemibold
+    sub.TextXAlignment=Enum.TextXAlignment.Center
+    sub.ZIndex=1003
+    sub.Parent=popup
+
+    Tw(popup,{Position=UDim2.new(0.5,0,0,18)},0.55,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+
+    if showSuccess then
+        task.delay(1.25,function()
+            if not popup.Parent then return end
+            title.Text="DRAKOZZ V3 SUCCSESSFULLY LOADED"
+            sub.Text="ALL SYSTEMS READY • DRAKOZZ HUB V3"
+            title.TextColor3=Color3.fromRGB(238,230,255)
+            Strk(popup,Color3.fromRGB(100,180,255),1.8,0.02)
+        end)
+    end
+
+    task.delay(3.9,function()
+        if not popup.Parent then return end
+        local out=Tw(popup,{Position=UDim2.new(0.5,0,0,-120)},0.5,Enum.EasingStyle.Quint,Enum.EasingDirection.In)
+        out.Completed:Connect(function() if popup then popup:Destroy() end end)
+    end)
+end
+
+pcall(function() showStatusPopup(not NEEDS_KEY) end)
+if NEEDS_KEY then
+    task.wait(1.45)
+    showKeySystem()
+end
+
+local function MkLabel(parent,p)
+    local l=Instance.new("TextLabel",parent); l.BackgroundTransparency=1
+    l.FontFace=p.font or Reg; l.TextSize=p.size or 11; l.TextColor3=p.color or T.TEXT
+    l.Text=p.text or ""; l.Size=p.sz or UDim2.new(1,0,0,16); l.Position=p.pos or UDim2.new(0,0,0,0)
+    l.TextXAlignment=p.xa or Enum.TextXAlignment.Left; l.TextYAlignment=p.ya or Enum.TextYAlignment.Center
+    l.TextWrapped=p.wrap or false; l.ZIndex=p.z or 14; return l
+end
+
+local NotifHolder=Instance.new("Frame",GUI)
+NotifHolder.Size=UDim2.new(0,290,1,0); NotifHolder.Position=UDim2.new(1,-304,0,12)
+NotifHolder.BackgroundTransparency=1; NotifHolder.BorderSizePixel=0; NotifHolder.ZIndex=9000
+local _notifs={}; local NH=62; local NG=6
+
+local function _restack()
+    local y=0
+    for _,f in ipairs(_notifs) do
+        if f and f.Parent then Tw(f,{Position=UDim2.new(0,0,0,y)},0.2,Enum.EasingStyle.Back); y=y+NH+NG end
+    end
+end
+
+local function Notif(title,body,ntype)
+    local acc=(ntype=="ok" and Color3.fromRGB(100,255,150)) or (ntype=="warn" and T.WARN) or (ntype=="err" and T.ERR) or T.ACCENT
+    local icon=(ntype=="ok" and "✓") or (ntype=="warn" and "⚠") or (ntype=="err" and "✕") or "•"
+    local y=#_notifs*(NH+NG)
+
+    local f=Instance.new("Frame",NotifHolder); f.Size=UDim2.new(1,0,0,NH); f.Position=UDim2.new(1,20,0,y)
+    f.BackgroundColor3=T.CARD; f.BackgroundTransparency=0.04; f.BorderSizePixel=0; f.ZIndex=9001; Cnr(f,10); Strk(f,acc,1.8,0.1)
+
+    local acbar=Instance.new("Frame",f); acbar.Size=UDim2.new(0,4,0,40); acbar.Position=UDim2.new(0,0,0.5,-20)
+    acbar.BackgroundColor3=acc; acbar.BorderSizePixel=0; Cnr(acbar,2)
+
+    MkLabel(f,{text=icon,size=14,color=acc,font=Bold,sz=UDim2.new(0,28,1,0),pos=UDim2.new(0,10,0,0),xa=Enum.TextXAlignment.Center,z=9002})
+    MkLabel(f,{text=title,size=11,color=T.TEXT,font=Bold,sz=UDim2.new(1,-42,0,18),pos=UDim2.new(0,40,0,10),z=9002})
+    MkLabel(f,{text=body or "",size=9,color=T.MUTED,font=Reg,sz=UDim2.new(1,-42,0,20),pos=UDim2.new(0,40,0,32),wrap=true,z=9002})
+
+    local pb=Instance.new("Frame",f); pb.Size=UDim2.new(1,0,0,3); pb.Position=UDim2.new(0,0,1,-3)
+    pb.BackgroundColor3=acc; pb.BackgroundTransparency=0.3; pb.BorderSizePixel=0
+    TweenSvc:Create(pb,TweenInfo.new(4.5,Enum.EasingStyle.Linear),{Size=UDim2.new(0,0,0,3)}):Play()
+
+    local rb=Instance.new("TextButton",f); rb.Size=UDim2.new(1,0,1,0); rb.BackgroundTransparency=1; rb.Text=""; rb.ZIndex=9003
+    insert(_notifs,f)
+
+    Tw(f,{Position=UDim2.new(0,0,0,y)},0.35,Enum.EasingStyle.Back,Enum.EasingDirection.Out)
+
+    local function dismiss()
+        local idx=find(_notifs,f); if idx then remove(_notifs,idx) end
+        Tw(f,{Position=UDim2.new(1,20,0,f.Position.Y.Offset),BackgroundTransparency=1},0.2)
+        task.delay(0.22,function() pcall(function() f:Destroy() end) end); task.delay(0.05,_restack)
+    end
+    rb.MouseButton1Click:Connect(dismiss); task.delay(4.6,function() if f and f.Parent then dismiss() end end)
+end
+
+local KEYBINDS={}
+local _kbListening=false; local _kbCb=nil
+local function RegKB(action,defaultKey,callback)
+    local saved=SAVE.keybinds[action]
+    local key=defaultKey
+    if saved then local ok,kc=pcall(function() return Enum.KeyCode[saved] end); if ok and kc then key=kc end end
+    for _,kb in ipairs(KEYBINDS) do
+        if kb.action==action then kb.callback=callback; kb.key=key; return kb end
+    end
+    local kb={action=action,key=key,callback=callback}
+    insert(KEYBINDS,kb); return kb
+end
+TC(UIS.InputBegan:Connect(function(i,gp)
+    if gp then return end
+    if _kbListening and _kbCb and i.UserInputType==Enum.UserInputType.Keyboard then
+        _kbCb(i.KeyCode); _kbListening=false; _kbCb=nil; return
+    end
+    if i.UserInputType==Enum.UserInputType.Keyboard then
+        for _,kb in ipairs(KEYBINDS) do if kb.key==i.KeyCode and kb.callback then pcall(kb.callback) end end
+    end
+end))
+
+local function MkCard(parent,h,order)
+    local f=Instance.new("Frame",parent)
+    f.Size=UDim2.new(1,0,0,h or 52); f.BackgroundColor3=T.CARD
+    f.BackgroundTransparency=0.06; f.BorderSizePixel=0; f.LayoutOrder=order or 0; f.ClipsDescendants=true
+    Cnr(f,10); Strk(f,T.BORDER,1,0.45); return f
+end
+
+local function MkSep(parent,text,order)
+    local f=Instance.new("Frame",parent)
+    f.Size=UDim2.new(1,0,0,16); f.BackgroundTransparency=1; f.LayoutOrder=order or 0
+    MkLabel(f,{text=text:upper(),size=8,color=T.DIM,font=Bold,sz=UDim2.new(1,0,1,0),z=14}); return f
+end
+
+local function MkToggle(parent,label,order,onEn,onDis)
+    local card=MkCard(parent,52,order)
+    MkLabel(card,{text=label:upper(),size=9,color=T.TEXT,font=Semi,sz=UDim2.new(1,-68,0,18),pos=UDim2.new(0,16,0.5,-9),z=14})
+
+    local track=Instance.new("TextButton",card)
+    track.Size=UDim2.new(0,42,0,20); track.Position=UDim2.new(1,-54,0.5,-10)
+    track.BackgroundColor3=T.RAISED; track.BackgroundTransparency=0.1; track.Text=""
+    track.AutoButtonColor=false; track.BorderSizePixel=0; track.ZIndex=15; Cnr(track,11); Strk(track,T.BORDER,1,0.4)
+
+    local thumb=Instance.new("Frame",track)
+    thumb.Size=UDim2.new(0,14,0,14); thumb.Position=UDim2.new(0,3,0.5,-7)
+    thumb.BackgroundColor3=T.OFF; thumb.BorderSizePixel=0; thumb.ZIndex=16; Cnr(thumb,9)
+
+    local state=false
+    local function Set(s,silent)
+        state=s
+        local dc=s and T.ON or T.OFF
+        local dp=s and UDim2.new(1,-17,0.5,-7) or UDim2.new(0,3,0.5,-7)
+        local tc=s and Color3.fromRGB(35,45,55) or T.RAISED
+        if silent then
+            thumb.Position=dp; thumb.BackgroundColor3=dc; track.BackgroundColor3=tc
+        else
+            Tw(thumb,{Position=dp,BackgroundColor3=dc},0.25,Enum.EasingStyle.Back)
+            Tw(track,{BackgroundColor3=tc},0.18)
+        end
+    end
+
+    track.MouseButton1Click:Connect(function()
+        local s=not state; Set(s); if s then onEn() else onDis() end
+    end)
+
+    track.MouseEnter:Connect(function() Tw(track,{BackgroundTransparency=0.05},0.1) end)
+    track.MouseLeave:Connect(function() Tw(track,{BackgroundTransparency=0.1},0.1) end)
+
+    return card,function() return state end,Set
+end
+
+-- MkSlider reemplazado por TextBox sin límites.
+-- Firma y retorno idénticos: card, valL, setVal.
+local function MkSlider(parent,label,minV,maxV,defV,order,onChange)
+    local defaultV = defV or minV or 0
+    local lastVal  = defaultV
+
+    local card = MkCard(parent, 54, order)
+    MkLabel(card,{
+        text=label:upper(),size=8,color=T.DIM,font=Bold,
+        sz=UDim2.new(1,-85,0,12),pos=UDim2.new(0,16,0,8),z=14
+    })
+
+    local valL = MkLabel(card,{
+        text=tostring(defaultV),size=14,color=T.ACCENT,font=Bold,
+        sz=UDim2.new(0,65,0,16),pos=UDim2.new(1,-78,0,8),
+        xa=Enum.TextXAlignment.Right,z=14
+    })
+
+    local box = Instance.new("TextBox", card)
+    box.Size = UDim2.new(1,-32,0,28)
+    box.Position = UDim2.new(0,16,0,22)
+    box.BackgroundColor3 = T.RAISED
+    box.BackgroundTransparency = 0.15
+    box.FontFace = Reg
+    box.TextSize = 11
+    box.TextColor3 = T.TEXT
+    box.PlaceholderColor3 = T.DIM
+    box.PlaceholderText = tostring(defaultV)
+    box.Text = tostring(defaultV)
+    box.ClearTextOnFocus = false
+    box.BorderSizePixel = 0
+    box.TextXAlignment = Enum.TextXAlignment.Left
+    box.ZIndex = 15
+    Cnr(box, 7)
+    local s = Strk(box, T.BORDER, 1, 0.35)
+    LP(box, 10, 10, 0, 0)
+
+    box.Focused:Connect(function()
+        Tw(s,{Transparency=0,Color=T.ACCENT},0.15)
+        Tw(box,{BackgroundTransparency=0.05},0.15)
+    end)
+
+    box.FocusLost:Connect(function()
+        Tw(s,{Transparency=0.35,Color=T.BORDER},0.15)
+        Tw(box,{BackgroundTransparency=0.15},0.15)
+
+        local raw = tostring(box.Text or ""):gsub("^%s+",""):gsub("%s+$","")
+
+        if raw == "" then
+            box.Text = tostring(defaultV)
+            valL.Text = tostring(defaultV)
+            lastVal = defaultV
+            if onChange then onChange(defaultV) end
+            return
+        end
+
+        local num = tonumber(raw)
+        if not num then
+            box.Text = tostring(lastVal)
+            valL.Text = tostring(lastVal)
+            return
+        end
+
+        lastVal = num
+        box.Text = tostring(num)
+        valL.Text = tostring(num)
+        if onChange then onChange(num) end
+    end)
+
+    local function setVal(v)
+        v = tonumber(v); if not v then return end
+        lastVal = v
+        box.Text = tostring(v)
+        valL.Text = tostring(v)
+    end
+
+    return card, valL, setVal
+end
+
+local function MkTBoxCard(parent,topLabel,ph,order,default)
+    local card=MkCard(parent,64,order)
+    MkLabel(card,{text=topLabel:upper(),size=8,color=T.DIM,font=Bold,sz=UDim2.new(1,-32,0,12),pos=UDim2.new(0,16,0,8),z=14})
+
+    local box=Instance.new("TextBox",card); box.Size=UDim2.new(1,-32,0,30); box.Position=UDim2.new(0,16,0,24)
+    box.BackgroundColor3=T.RAISED; box.BackgroundTransparency=0.15; box.FontFace=Reg; box.TextSize=11
+    box.TextColor3=T.TEXT; box.PlaceholderColor3=T.DIM; box.PlaceholderText=ph or ""; box.Text=default or ""
+    box.ClearTextOnFocus=false; box.BorderSizePixel=0; box.TextXAlignment=Enum.TextXAlignment.Left; box.ZIndex=15; Cnr(box,7)
+
+    local s=Strk(box,T.BORDER,1,0.35); LP(box,10,10,0,0)
+
+    box.Focused:Connect(function()
+        Tw(s,{Transparency=0,Color=T.ACCENT},0.15)
+        Tw(box,{BackgroundTransparency=0.05},0.15)
+    end)
+    box.FocusLost:Connect(function()
+        Tw(s,{Transparency=0.35,Color=T.BORDER},0.15)
+        Tw(box,{BackgroundTransparency=0.15},0.15)
+    end)
+
+    return card,box
+end
+
+local function MkBtn(parent,p)
+    local b=Instance.new("TextButton",parent)
+    b.BackgroundColor3=p.bg or T.CARD; b.BackgroundTransparency=p.bgt or 0
+    b.FontFace=p.font or Semi; b.TextSize=p.size or 11; b.TextColor3=p.color or T.TEXT
+    b.Text=p.text or ""; b.Size=p.sz or UDim2.new(1,0,0,32); b.Position=p.pos or UDim2.new(0,0,0,0)
+    b.AnchorPoint=p.anchor or Vector2.new(0,0); b.AutoButtonColor=false; b.BorderSizePixel=0
+    b.LayoutOrder=p.order or 0; b.ZIndex=p.z or 14
+    if p.corner~=false then Cnr(b,p.corner or 8) end
+
+    b.MouseEnter:Connect(function() Tw(b,{BackgroundTransparency=math.max(0,(p.bgt or 0)-0.15)},0.12) end)
+    b.MouseLeave:Connect(function() Tw(b,{BackgroundTransparency=p.bgt or 0},0.12) end)
+
+    return b
+end
+
+local function MkKBRow(parent,action,order)
+    local f=Instance.new("Frame",parent); f.Size=UDim2.new(1,0,0,32)
+    f.BackgroundColor3=T.RAISED; f.BackgroundTransparency=0.18; f.BorderSizePixel=0; f.LayoutOrder=order; Cnr(f,7)
+
+    MkLabel(f,{text=action,size=9,color=T.TEXT,font=Semi,sz=UDim2.new(1,-74,1,0),pos=UDim2.new(0,12,0,0),z=15})
+
+    local bindBtn=MkBtn(f,{bg=T.CARD,text="—",size=8,color=T.MUTED,sz=UDim2.new(0,60,0,24),pos=UDim2.new(1,-64,0.5,-12),corner=5,bgt=0.08,z=16})
+
+    local function refresh()
+        for _,kb in ipairs(KEYBINDS) do
+            if kb.action==action then
+                bindBtn.Text=kb.key and tostring(kb.key):gsub("Enum.KeyCode.","") or "—"
+                return
+            end
+        end
+    end
+    refresh()
+
+    bindBtn.MouseButton1Click:Connect(function()
+        bindBtn.Text="..."; bindBtn.TextColor3=T.ACCENT; _kbListening=true
+        _kbCb=function(kc)
+            SAVE.keybinds[action]=tostring(kc):gsub("Enum.KeyCode.","")
+            for _,kb in ipairs(KEYBINDS) do if kb.action==action then kb.key=kc; break end end
+            bindBtn.Text=tostring(kc):gsub("Enum.KeyCode.",""); bindBtn.TextColor3=T.MUTED
+            task.delay(0.5,DoSave)
+        end
+    end)
+
+    return f
+end
+
+-- ════════════════════════════════════════════════════════════
+-- MAIN WINDOW  (transparente, 600×440 máx)
+-- ════════════════════════════════════════════════════════════
+local _VP = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(940,690)
+local WW,WH = math.clamp(_VP.X-40,320,600),math.clamp(_VP.Y-40,240,440)
+local Win = Instance.new("Frame",GUI)
+Win.Name="KRX_Main"
+Win.Size=UDim2.new(0,WW,0,WH)
+Win.Position=UDim2.new(0.5,-WW/2,0.5,-WH/2)
+Win.BackgroundColor3=Color3.fromRGB(5,4,18)
+Win.BackgroundTransparency=1
+Win.BorderSizePixel=0
+Win.ClipsDescendants=true
+Win.ZIndex=10
+Cnr(Win,18)
+Strk(Win,Color3.fromRGB(120,70,255),1.6,0.12)
+
+-- Sin fondo galaxia. Placeholder invisible por compatibilidad.
+local GalaxyBg=Instance.new("Frame",Win)
+GalaxyBg.Name="GalaxyBackground"
+GalaxyBg.Size=UDim2.fromScale(1,1)
+GalaxyBg.BackgroundTransparency=1
+GalaxyBg.BorderSizePixel=0
+GalaxyBg.ZIndex=10
+
+local WinBg=Instance.new("ImageLabel",Win)
+WinBg.Name="ThemeImage"
+WinBg.Size=UDim2.fromScale(1,1)
+WinBg.BackgroundTransparency=1
+WinBg.Image=""
+WinBg.ImageTransparency=1
+WinBg.ScaleType=Enum.ScaleType.Crop
+WinBg.ZIndex=11
+WinBg.BorderSizePixel=0
+Cnr(WinBg,18)
+
+local Header=Instance.new("Frame",Win)
+Header.Size=UDim2.new(1,0,0,58)
+Header.BackgroundColor3=Color3.fromRGB(5,4,20)
+Header.BackgroundTransparency=1
+Header.BorderSizePixel=0
+Header.ZIndex=20
+
+local logo=Instance.new("Frame",Header)
+logo.Size=UDim2.fromOffset(38,38)
+logo.Position=UDim2.new(0,16,0.5,-19)
+logo.BackgroundColor3=Color3.fromRGB(20,10,48)
+logo.BackgroundTransparency=0.05
+logo.BorderSizePixel=0
+Cnr(logo,10)
+Strk(logo,Color3.fromRGB(160,95,255),1.5,0.12)
+MkLabel(logo,{text="D",size=19,color=Color3.fromRGB(220,200,255),font=Bold,sz=UDim2.fromScale(1,1),xa=Enum.TextXAlignment.Center,z=21})
+
+local TitleLbl=MkLabel(Header,{text="DRAKOZZ HUB V3",size=17,color=Color3.fromRGB(245,240,255),font=Bold,sz=UDim2.new(0,240,0,24),pos=UDim2.new(0,64,0,9),z=21})
+MkLabel(Header,{text="GALAXY EDITION • V3",size=8,color=Color3.fromRGB(180,155,255),font=Semi,sz=UDim2.new(0,240,0,12),pos=UDim2.new(0,64,0,34),z=21})
+
+local CloseBtn=Instance.new("TextButton",Header)
+CloseBtn.Size=UDim2.fromOffset(32,32)
+CloseBtn.Position=UDim2.new(1,-48,0.5,-16)
+CloseBtn.BackgroundColor3=Color3.fromRGB(25,17,45)
+CloseBtn.BackgroundTransparency=0.12
+CloseBtn.Text="×"
+CloseBtn.FontFace=Bold
+CloseBtn.TextSize=18
+CloseBtn.TextColor3=Color3.fromRGB(205,190,230)
+CloseBtn.AutoButtonColor=false
+CloseBtn.BorderSizePixel=0
+CloseBtn.ZIndex=22
+Cnr(CloseBtn,9)
+CloseBtn.MouseEnter:Connect(function() Tw(CloseBtn,{BackgroundColor3=Color3.fromRGB(150,55,100),TextColor3=Color3.fromRGB(255,255,255)},0.14) end)
+CloseBtn.MouseLeave:Connect(function() Tw(CloseBtn,{BackgroundColor3=Color3.fromRGB(25,17,45),TextColor3=Color3.fromRGB(205,190,230)},0.14) end)
+CloseBtn.MouseButton1Click:Connect(function() Win.Visible=false end)
+
+local HDiv=Instance.new("Frame",Win)
+HDiv.Size=UDim2.new(1,0,0,1)
+HDiv.Position=UDim2.new(0,0,0,58)
+HDiv.BackgroundColor3=Color3.fromRGB(120,70,255)
+HDiv.BackgroundTransparency=1
+HDiv.BorderSizePixel=0
+HDiv.ZIndex=21
+
+do
+    local dragging,dragStart,startPos=false,nil,nil
+    Header.InputBegan:Connect(function(i)
+        if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then
+            dragging=true; dragStart=i.Position; startPos=Win.Position
+        end
+    end)
+    UIS.InputChanged:Connect(function(i)
+        if dragging and (i.UserInputType==Enum.UserInputType.MouseMovement or i.UserInputType==Enum.UserInputType.Touch) then
+            local d=i.Position-dragStart
+            Win.Position=UDim2.new(startPos.X.Scale,startPos.X.Offset+d.X,startPos.Y.Scale,startPos.Y.Offset+d.Y)
+        end
+    end)
+    UIS.InputEnded:Connect(function(i)
+        if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then dragging=false end
+    end)
+end
+
+local NAV_H=68
+local BODY_Y=59
+local Content=Instance.new("Frame",Win)
+Content.Size=UDim2.new(1,-28,1,-BODY_Y-NAV_H-8)
+Content.Position=UDim2.new(0,14,0,BODY_Y+4)
+Content.BackgroundColor3=Color3.fromRGB(4,3,18)
+Content.BackgroundTransparency=1
+Content.BorderSizePixel=0
+Content.ClipsDescendants=true
+Content.ZIndex=15
+Cnr(Content,15)
+Strk(Content,Color3.fromRGB(105,62,220),1.2,0.55)
+
+local BottomNav=Instance.new("ScrollingFrame",Win)
+BottomNav.Name="BottomNavigation"
+BottomNav.Size=UDim2.new(1,-28,0,NAV_H)
+BottomNav.Position=UDim2.new(0,14,1,-NAV_H-10)
+BottomNav.BackgroundColor3=Color3.fromRGB(5,4,23)
+BottomNav.BackgroundTransparency=1
+BottomNav.BorderSizePixel=0
+BottomNav.ScrollBarThickness=3
+BottomNav.ScrollBarImageColor3=Color3.fromRGB(145,90,255)
+BottomNav.AutomaticCanvasSize=Enum.AutomaticSize.X
+BottomNav.CanvasSize=UDim2.new(0,0,0,0)
+BottomNav.ScrollingDirection=Enum.ScrollingDirection.X
+BottomNav.ClipsDescendants=true
+BottomNav.ZIndex=20
+Cnr(BottomNav,14)
+Strk(BottomNav,Color3.fromRGB(110,65,235),1.2,0.45)
+LP(BottomNav,8,8,8,8)
+LL(BottomNav,7,Enum.FillDirection.Horizontal)
+
+-- 10 tabs (las que pediste)
+local TABS={
+    {n="Combat",  i="⚔"},
+    {n="Movement",i="➤"},
+    {n="Targets", i="◎"},
+    {n="Glitch",  i="ϟ"},
+    {n="lightoing and settings",i="☼"},
+    {n="config", i="▣"},
+    {n="auto combat",i="✦"},
+    {n="advanced", i="⚙"},
+    {n="cbt utils",i="◇"},
+    {n="FPS BOOST",i="ϟ"},
+}
+
+local tabBtns={}; local tabPanels={}; local activeTab=nil; local transiting=false
+
+for i,t in ipairs(TABS) do
+    local btn=Instance.new("TextButton",BottomNav)
+    btn.Size=UDim2.fromOffset(94,50)
+    btn.BackgroundColor3=Color3.fromRGB(18,10,42)
+    btn.BackgroundTransparency=1
+    btn.Text=""
+    btn.AutoButtonColor=false
+    btn.BorderSizePixel=0
+    btn.LayoutOrder=i
+    btn.ZIndex=21
+    Cnr(btn,10)
+
+    local bar=Instance.new("Frame",btn)
+    bar.Size=UDim2.new(1,-22,0,2)
+    bar.Position=UDim2.new(0,11,1,-4)
+    bar.BackgroundColor3=Color3.fromRGB(160,95,255)
+    bar.BackgroundTransparency=1
+    bar.BorderSizePixel=0
+    bar.ZIndex=22
+    Cnr(bar,2)
+
+    local ic=Instance.new("TextLabel",btn)
+    ic.Size=UDim2.new(1,0,0,22)
+    ic.Position=UDim2.new(0,0,0,4)
+    ic.BackgroundTransparency=1
+    ic.Text=t.i
+    ic.TextSize=17
+    ic.TextColor3=Color3.fromRGB(150,135,185)
+    ic.FontFace=Bold
+    ic.TextXAlignment=Enum.TextXAlignment.Center
+    ic.ZIndex=22
+
+    local nl=Instance.new("TextLabel",btn)
+    nl.Size=UDim2.new(1,-8,0,18)
+    nl.Position=UDim2.new(0,4,0,27)
+    nl.BackgroundTransparency=1
+    nl.Text=t.n:upper()
+    nl.TextSize=7
+    nl.TextColor3=Color3.fromRGB(145,130,175)
+    nl.FontFace=Bold
+    nl.TextXAlignment=Enum.TextXAlignment.Center
+    nl.TextTruncate=Enum.TextTruncate.AtEnd
+    nl.ZIndex=22
+
+    local panel=Instance.new("ScrollingFrame",Content)
+    panel.Size=UDim2.fromScale(1,1)
+    panel.Position=UDim2.new(1,0,0,0)
+    panel.BackgroundTransparency=1
+    panel.BorderSizePixel=0
+    panel.ScrollBarThickness=4
+    panel.ScrollBarImageColor3=Color3.fromRGB(150,90,255)
+    panel.AutomaticCanvasSize=Enum.AutomaticSize.Y
+    panel.CanvasSize=UDim2.new(0,0,0,0)
+    panel.ClipsDescendants=true
+    panel.Visible=false
+    panel.ZIndex=16
+    LP(panel,16,16,14,26)
+    LL(panel,8)
+
+    btn.MouseEnter:Connect(function()
+        if activeTab~=i then Tw(btn,{BackgroundTransparency=0.35},0.12) end
+    end)
+    btn.MouseLeave:Connect(function()
+        if activeTab~=i then Tw(btn,{BackgroundTransparency=1},0.12) end
+    end)
+
+    tabBtns[i]={btn=btn,bar=bar,ic=ic,nl=nl}
+    tabPanels[i]=panel
+end
+
+local function GoTab(idx)
+    if activeTab==idx or transiting then return end
+    transiting=true
+    local prev=activeTab
+    activeTab=idx
+
+    for i,tb in ipairs(tabBtns) do
+        local a=(i==idx)
+        Tw(tb.btn,{BackgroundTransparency=a and 0.08 or 1,BackgroundColor3=a and Color3.fromRGB(35,17,72) or Color3.fromRGB(18,10,42)},0.16)
+        Tw(tb.nl,{TextColor3=a and Color3.fromRGB(245,240,255) or Color3.fromRGB(145,130,175)},0.16)
+        Tw(tb.ic,{TextColor3=a and Color3.fromRGB(190,150,255) or Color3.fromRGB(150,135,185)},0.16)
+        Tw(tb.bar,{BackgroundTransparency=a and 0 or 1},0.2)
+    end
+
+    local dir=(prev and idx>prev) and 1 or -1
+    local np=tabPanels[idx]
+    local op=prev and tabPanels[prev]
+    np.Position=UDim2.new(dir,0,0,0)
+    np.Visible=true
+
+    local ti=TweenInfo.new(0.24,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+    if op then TweenSvc:Create(op,ti,{Position=UDim2.new(-dir,0,0,0)}):Play() end
+    local t2=TweenSvc:Create(np,ti,{Position=UDim2.new(0,0,0,0)})
+    t2:Play()
+    t2.Completed:Connect(function()
+        if op then op.Visible=false; op.Position=UDim2.new(1,0,0,0) end
+        transiting=false
+    end)
+end
+
+for i in ipairs(tabBtns) do
+    local idx=i
+    tabBtns[i].btn.MouseButton1Click:Connect(function() GoTab(idx) end)
+end
+
+-- Abre Combat por defecto al cargar.
+GoTab(1)
+
+-- ============================================================
+-- FIN DEL SCRIPT — las tabs están vacías porque la lógica de
+-- cada feature (kill aura, fly, teleport, orb, strafe, etc.)
+-- venía en la parte del archivo que estaba truncada.
+--
+-- Cuando consigas el archivo completo, pega los bloques de
+-- features (los MkToggle / MkSlider / MkTBoxCard / MkBtn)
+-- dentro del panel de su tab correspondiente usando:
+--   local panel = tabPanels[i]
+--   MkToggle(panel, "KILL AURA", 1, onEn, onDis)
+--   MkSlider(panel, "RANGE", 1, 100, 25, 2, function(v) SAVE.kaRange=v end)
+-- etc.
+-- ============================================================
